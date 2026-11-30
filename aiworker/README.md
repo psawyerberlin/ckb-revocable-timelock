@@ -10,6 +10,7 @@ starts from the branch the previous one pushed, so the pull requests stack: merg
 | 3 | `specs/crt-client.md` | `main` (independent of 2) | `aiworker/crt-client` | `03-crt-client.md` |
 | 4 | `specs/crt-web.md` | `main` (after merging 2 and 3) | `aiworker/crt-web` | `04-crt-web.md` |
 | 5 | `specs/crt-devnet-e2e.md` | `main` (after merging 4) | `aiworker/crt-devnet-e2e` | `05-crt-devnet-e2e.md` |
+| 6 | `specs/crt-zk-heir-claim.md` | `spec/zk-heir-claim` (protected files of issue #6) | `aiworker/crt-zk-heir-claim` | `06-crt-zk-heir-claim.md` |
 
 Before the first upload (once, on pswsl): add this repository and its deploy key to AIWorker's allow-list under the key name
 `ckb-revocable-timelock` (AIWorker guide, section 7a). If a project fails, fix the cause and re-queue it under a new project
