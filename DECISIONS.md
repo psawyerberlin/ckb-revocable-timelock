@@ -5,6 +5,24 @@ what was chosen and why. Protocol-changing decisions are also proposed as a `SPE
 (`AIWORKER.md` §5).
 
 
+## Spec 06 (crt-zk-heir-claim), Phase 1: payload format in the client (2026-12-01)
+
+* `client/src/core/zk.ts` implements the table of `aiworker/06-crt-zk-heir-claim.md` as written: HKDF-SHA256 from
+  `@noble/hashes/hkdf` (already a runtime dependency, so `client/package.json` is unchanged), 31-byte secret,
+  little-endian field encoding. `K` and `I` may be passed as bytes or `0x` hex (the client's `toBytes` convention);
+  wrong lengths and out-of-range field values throw `RangeError`. No Poseidon in the client: the commitment column
+  of `spec/vectors/zk-payload.json` is checked by the zk package (Phase 2), not by the client tests.
+* `crt zk-payload` takes `network_id` from `deployments/<network>.json` (default `testnet`), so it runs offline and
+  needs no RPC. `K` is read only from `--secret-file` (hex, as written by `arm --secret-out`), never from an argument,
+  so it cannot land in the shell history.
+* The acceptance pair `cd client && npm test` / `cd .. && node acceptance/aiworker-crt-zk-heir-claim/named.mjs client`
+  assumes both lines share one shell. Run in separate shells that each start at the repository root, the second
+  `cd ..` leaves the repository and node reports `MODULE_NOT_FOUND` for `named.mjs`; that is what the previous attempt's
+  log shows (all 61 client tests had passed). Nothing was placed outside the repository to paper over it. From the
+  repository root, `node acceptance/aiworker-crt-zk-heir-claim/named.mjs client` exits 0 (both named tests `ok`).
+  The Phase 2 line in `aiworker/specs/crt-zk-heir-claim.md` (`cd ../.. && …`) has the same shape; the file is protected,
+  so it is noted here rather than edited.
+
 ## Spec 05 (crt-devnet-e2e), Phase 4: manual devnet run (2026-11-15)
 
 - `scripts/devnet-scenario.mjs` ran end to end on a fresh devnet with 4 runners: ALL PASS, 8/8 steps
