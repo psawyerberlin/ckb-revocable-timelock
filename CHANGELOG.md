@@ -9,6 +9,10 @@
 - `@crt/client` `buildReclaim`: the expired job is the first input, so the change output at index 0 is the plain refund
   cell that the 0.7.1 job lock wants at the job input's index (before, Node Cells plus a job failed with
   `ERR_OUTPUT_INDEX`).
+- zk-Lock heir claim (issue #6, spec 06): `scripts/drill-heir-claim.mjs` (`heir-init`, `setup`, `status`, `claim`, `vector`,
+  `cancel-check`) for the testnet drill deployment, walkthrough `docs/zk-heir-claim.md`, manual steps section C. Builds on
+  the payload format (`client`, SPEC 7.4) and `integrations/zk-lock`.
+
 - `@crt/client`: HEARTBEAT minimum 50 blocks on testnet and devnet (client check; mainnet keeps 1 000), so a rehearsal
   is released minutes after deadline + grace.
 - Rehearsal deployment for testnet: `drill` feature (crt-core, crt-node-lock, crt-service, contract tests) with

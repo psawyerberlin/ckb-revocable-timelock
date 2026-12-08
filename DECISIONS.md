@@ -5,6 +5,47 @@ what was chosen and why. Protocol-changing decisions are also proposed as a `SPE
 (`AIWORKER.md` §5).
 
 
+## Spec 06 (crt-zk-heir-claim), Phase 4: testnet drill run (2026-12-08/09, manual, PASS)
+
+* First setup created switch `T=0xac719915…0968` against the CSR 0.6.1 contracts; the runner (CSR 0.7.1, testnet
+  contracts redeployed 8 Dec) never picked up its keygen job. Cause: `deployments/*.json` still named the 0.6.1 job
+  type/lock/registry. Fixed on main (`b3bd884`); that switch is abandoned (testnet only).
+* Second run on the drill deployment (GRACE 600 s), runner `0x44e29c3b…a6772` (pswsl), registered under registry `0x8944c877…`:
+  * switch `T=0x02593e9746e36233f487a6fc2a0f392f4a58d4492feb3ae7103a97666b7480c8`, create
+    `0x81f6f2b6d1c2d8607a66f954c048ce13080476e3f6c7482b6a838078103671a0`, arm
+    `0xad7b9af82d3a9429fcf85f150041d2a17456b7097eddf3286f70cf90e0609b2f` (key committed about 20 s after create);
+  * vk cell `0xc3c427f9765ef76236cc69e9403e0a968827ae1341cd1548e6c0a90712fedf56:0`, bound cell (200 CKB)
+    `0x7ecd0585f1a2d7a46e9407dc2c464170e09df9e2cd6ecf8d1668f1d55f82ad40:0`;
+  * released after deadline + grace; `claim`: `K matches: yes`, proof verified locally, claim tx
+    `0xe717db582b1cbc167382d957929782e431365de809a548eb8bfb14f4716268e6` committed (199.99999173 CKB back, fee 827 shannons).
+* `vector` posted on issue #6. Its `release_tx_hashes` field held runner lock hashes (the keys of `collectReleases`);
+  renamed to `released_by`.
+* `cancel-check` not run (would only show O-12).
+
+## Spec 06 (crt-zk-heir-claim), Phase 3: drill script, walkthrough, manual steps (2026-12-08)
+
+* `scripts/drill-heir-claim.mjs` loads `client/dist/src/index.js` (the integration package already needs the built client)
+  and the CCC and SDK copies of `integrations/zk-lock/node_modules`, so it runs with plain `node`, not `tsx`. The
+  create/arm sequence is a small copy of `testnet-smoke.mjs` (it has no importable functions); `--help` text is read from the header comment.
+* `testnet-drill-runners.json` has no service pubkey, which `buildCreate` needs. The script uses a pubkey from that file
+  if present, otherwise it requires `--identity FILE` and says so. `--runner R` only selects among the file's entries.
+* `--dry-run` of `setup` and `cancel-check` prints the plan, lock args (stand-in K, because `K` and `I` exist only after
+  Create) and costs without RPC; it builds no transactions. `claim --dry-run` builds and proves, and does not send.
+* The bound contract's out point and type hash are a constant taken from the zk-Lock README (pinned commit). The deadline is
+  now + term + 10 minutes margin; `cancel-check` waits until `deadline + grace + 6 x heartbeat` seconds (a block is not 1 s, but this is a margin only).
+* The state, kit, descriptor, envelopes and `K` (comparison only) are written 0600. `claim` never reads the stored `K` to recover.
+* Nothing needing a node was run; only `--help`, `heir-init`, `--dry-run` and `node --check`.
+
+**Summary for issue #6 (to post):** CRT now provides the payload side of the heir claim. A `zk-lock-bound` cell locks
+`Poseidon(heir secret)` and `Poseidon(payload secret)`, where the payload secret is
+`HKDF-SHA256(K, "CRT/v1/zk-payload", I)` (SPEC §7.4, vectors in `spec/vectors/zk-payload.json`, `crt zk-payload` in the
+client). While the switch is armed nobody can recover `K`, and renewing postpones it; after `deadline + grace` the runners
+release their keys, `K` is recoverable from the chain, and the heir proves both secrets with the `crt-heir-claim` Groth16
+circuit (zk-Lock PR 26), bound to the spending transaction. `integrations/zk-lock` builds the offline proof (vk hash
+reproduces), `scripts/drill-heir-claim.mjs` runs the whole flow on the testnet drill deployment (grace 600 s), and
+`docs/zk-heir-claim.md` is the walkthrough. Open: the live testnet drill is still to be run, cancelling strands the cell (O-12),
+the circuit has no phase-two ceremony, and the irrevocable mode is not built.
+
 ## Spec 06 (crt-zk-heir-claim), Phase 2: zk-Lock integration package (2026-12-08)
 
 * New dependencies of `integrations/zk-lock` (all pinned by the spec): `poseidon-lite` 0.3.0 (circomlib-compatible
