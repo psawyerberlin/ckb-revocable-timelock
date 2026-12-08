@@ -5,6 +5,27 @@ what was chosen and why. Protocol-changing decisions are also proposed as a `SPE
 (`AIWORKER.md` §5).
 
 
+## Spec 06 (crt-zk-heir-claim), Phase 2: zk-Lock integration package (2026-12-08)
+
+* New dependencies of `integrations/zk-lock` (all pinned by the spec): `poseidon-lite` 0.3.0 (circomlib-compatible
+  Poseidon), `snarkjs` 0.7.5 (version of the zk-Lock circuit), `@ckb-ccc/core` ^1.23.0 (same major as `client/`),
+  `@zk-lock/sdk` as `file:../../.refs/zk-lock/sdk/ts` (built by `setup.sh`), `@crt/client` as `file:../../client`.
+* `@crt/client` resolves to `client/dist/`, so `setup.sh` also runs `npm ci && npm run build` in `client/` when
+  `dist/src/index.js` is missing (the spec lists no such step; without it the import fails).
+* Verifying-key hash reproduces: `0xfd38b3a9f6e79d0b3076d7151503c6c37d9f4f76eecfb5c9173a812089a5b041` equals
+  `expected_vk_hash.txt`; circom 2.2.1 was installed with cargo (`CARGO_BUILD_JOBS=2`).
+* Public inputs are `[context, heirCommitment, payloadCommitment]`; the lock args are `vkHash ‖ piCommitment`, with
+  `piCommitment = blake2b(public_inputs.bin[36..])`, as in `tests_bound.rs` and the fixture test.
+* `buildClaimTx` is async (CCC address parsing is async) and returns `{ tx, plan }`; `to` is an address string (parsed
+  with the testnet prefix) or a script. `inputCapacity` must be passed (the cell's capacity, no RPC here). The context
+  scalar is a little-endian field value of the SDK's `boundContextScalar` bytes; `proveClaim` checks that
+  public input 0 encodes back to those bytes, then runs the SDK `verify`.
+* "Changed output capacity fails verify" is tested by verifying the old proof against the public inputs of the changed
+  transaction (its context differs).
+* snarkjs leaves ffjavascript worker threads alive, so the proof test terminates `globalThis.curve_bn128` in a
+  `finally`; otherwise `node --test` never exits. The wrong-heir-field case logs a circom assertion line, which is
+  expected.
+
 ## Spec 06 (crt-zk-heir-claim), Phase 1: payload format in the client (2026-12-01)
 
 * `client/src/core/zk.ts` implements the table of `aiworker/06-crt-zk-heir-claim.md` as written: HKDF-SHA256 from

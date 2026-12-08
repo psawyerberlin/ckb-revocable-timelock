@@ -1,0 +1,16 @@
+{
+  "name": "@crt/zk-lock-integration",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "CRT zk-Lock heir claim: payload commitments, lock args and an offline Groth16 claim proof (SPEC 7.4)",
+  "engines": { "node": ">=22" },
+  "scripts": { "test": "node --test --test-reporter=tap test/*.test.mjs" },
+  "dependencies": {
+    "@ckb-ccc/core": "^1.23.0",
+    "@crt/client": "file:../../client",
+    "@zk-lock/sdk": "file:../../.refs/zk-lock/sdk/ts",
+    "poseidon-lite": "0.3.0",
+    "snarkjs": "0.7.5"
+  }
+}
