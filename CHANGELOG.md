@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- CSR 0.7.1 on testnet: `deployments/testnet.json` and `testnet-drill.json` take the redeployed CSR contracts of
+  8 Dec 2026 (registry type hash `0x8944c877…f4dd`, job type `0xca4546d4…`, job lock `0x53acb984…`, config cell
+  `0x72358e59…`); the CRT contracts themselves are unchanged. Jobs created before against the old job lock are not run
+  by 0.7.1 runners. `site/app/` rebuilt.
+- `@crt/client` `buildReclaim`: the expired job is the first input, so the change output at index 0 is the plain refund
+  cell that the 0.7.1 job lock wants at the job input's index (before, Node Cells plus a job failed with
+  `ERR_OUTPUT_INDEX`).
 - `@crt/client`: HEARTBEAT minimum 50 blocks on testnet and devnet (client check; mainnet keeps 1 000), so a rehearsal
   is released minutes after deadline + grace.
 - Rehearsal deployment for testnet: `drill` feature (crt-core, crt-node-lock, crt-service, contract tests) with

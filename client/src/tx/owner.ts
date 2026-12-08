@@ -230,13 +230,22 @@ export async function buildReclaim(T: string, ctx: TxContext & ReclaimOptions): 
   const job = expired[0];
   if (nodes.length === 0 && !job) throw new TxBuildError('nothing to reclaim');
 
+  // The job input goes first: since CSR 0.7.1 the job lock's refund path wants a plain cell of the refund lock with at
+  // least the job's capacity minus max_fee at the job input's index, and finish() puts the single change output (the
+  // owner's lock, no type, no data) at index 0.
   const tx = ccc.Transaction.from({});
-  for (const n of nodes) tx.addInput(inputOf(n.cell));
-  if (nodes.length) tx.addCellDeps(nodeLockDep(d));
   if (job) {
     if (job.job.expiryBlock >= 1n << 56n) throw new TxBuildError('expiry block out of since range');
     tx.addInput(inputOf(job.cell, job.job.expiryBlock)); // flags 0x00: absolute block number
     tx.addCellDeps(csrJobDeps(d));
   }
-  return finish(tx, ctx);
+  for (const n of nodes) tx.addInput(inputOf(n.cell));
+  if (nodes.length) tx.addCellDeps(nodeLockDep(d));
+  await finish(tx, ctx);
+  if (job) {
+    const out = tx.outputs[0];
+    if (!out || !out.lock.eq(await ownerLock(ctx)) || out.type || (tx.outputsData[0] ?? '0x') !== '0x')
+      throw new TxBuildError('internal: reclaim needs the owner\'s plain change output at the job input\'s index (0)');
+  }
+  return tx;
 }

@@ -399,6 +399,13 @@ test('build_reclaim_nodes_and_one_expired_job', async () => {
   assert.ok(!deps.includes(h(0xc7)) && !deps.includes(h(0xc6)));
   assert.equal(tx.outputs.length, 1);
   assert.ok(tx.outputs[0]!.lock.eq(owner));
+  // CSR 0.7.1 job lock, refund path: at the job input's index a plain cell of the refund lock with at least the job's
+  // capacity minus max_fee
+  const at = tx.inputs.findIndex((i) => i.cellOutput?.lock.codeHash === deployment.csr.job_lock.code_hash);
+  assert.equal(at, 0, 'the expired job is the first input');
+  const refund = tx.outputs[at]!;
+  assert.ok(refund.lock.eq(owner) && !refund.type && (tx.outputsData[at] ?? '0x') === '0x');
+  assert.ok(refund.capacity >= jobIn[0]!.cellOutput!.capacity - heartbeatJobFixture(T, ownerLockHash).maxFeeShannons);
 });
 
 test('build_reclaim_after_cancel_uses_runner_list', async () => {
