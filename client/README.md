@@ -50,6 +50,19 @@ crt recover --descriptor descriptor.json --envelopes envelopes.json --release 0x
 When too few nodes have released, `recover` fails and reports the threshold and mandatory headroom and every bad leaf.
 The recovery kit (`crt kit`) does the same in a browser from one HTML file.
 
+### zk-payload
+
+SPEC §7.4: an application can lock a zk-Lock cell so that it opens only for a claimant who knows a heir secret and the
+payload secret `HKDF-SHA256(K, salt "CRT/v1/zk-payload", info I, 31 bytes)` (a 31-byte little-endian field element).
+The library exports `zkPayloadSecret`, `zkPayloadField`, `leBytesToField`, `fieldToLeBytes`. The command is offline and
+reads `K` from the file written by `arm --secret-out`, never from the command line:
+
+```sh
+crt zk-payload --secret-file k.hex --type-id 0x<T> --network testnet   # {network_id, type_id, identity, payload_field}
+```
+
+The Poseidon commitment and the proof live in `integrations/zk-lock/`, not here.
+
 ## Tests
 
 `npm test` (node:test through tsx); `npm run typecheck`; `npm run build` (kit assets, then `tsc` to `dist/`).

@@ -5,6 +5,86 @@ what was chosen and why. Protocol-changing decisions are also proposed as a `SPE
 (`AIWORKER.md` §5).
 
 
+## Spec 06 (crt-zk-heir-claim), Phase 4: testnet drill run (2026-12-08/09, manual, PASS)
+
+* First setup created switch `T=0xac719915…0968` against the CSR 0.6.1 contracts; the runner (CSR 0.7.1, testnet
+  contracts redeployed 8 Dec) never picked up its keygen job. Cause: `deployments/*.json` still named the 0.6.1 job
+  type/lock/registry. Fixed on main (`b3bd884`); that switch is abandoned (testnet only).
+* Second run on the drill deployment (GRACE 600 s), runner `0x44e29c3b…a6772` (pswsl), registered under registry `0x8944c877…`:
+  * switch `T=0x02593e9746e36233f487a6fc2a0f392f4a58d4492feb3ae7103a97666b7480c8`, create
+    `0x81f6f2b6d1c2d8607a66f954c048ce13080476e3f6c7482b6a838078103671a0`, arm
+    `0xad7b9af82d3a9429fcf85f150041d2a17456b7097eddf3286f70cf90e0609b2f` (key committed about 20 s after create);
+  * vk cell `0xc3c427f9765ef76236cc69e9403e0a968827ae1341cd1548e6c0a90712fedf56:0`, bound cell (200 CKB)
+    `0x7ecd0585f1a2d7a46e9407dc2c464170e09df9e2cd6ecf8d1668f1d55f82ad40:0`;
+  * released after deadline + grace; `claim`: `K matches: yes`, proof verified locally, claim tx
+    `0xe717db582b1cbc167382d957929782e431365de809a548eb8bfb14f4716268e6` committed (199.99999173 CKB back, fee 827 shannons).
+* `vector` posted on issue #6. Its `release_tx_hashes` field held runner lock hashes (the keys of `collectReleases`);
+  renamed to `released_by`.
+* `cancel-check` not run (would only show O-12).
+
+## Spec 06 (crt-zk-heir-claim), Phase 3: drill script, walkthrough, manual steps (2026-12-08)
+
+* `scripts/drill-heir-claim.mjs` loads `client/dist/src/index.js` (the integration package already needs the built client)
+  and the CCC and SDK copies of `integrations/zk-lock/node_modules`, so it runs with plain `node`, not `tsx`. The
+  create/arm sequence is a small copy of `testnet-smoke.mjs` (it has no importable functions); `--help` text is read from the header comment.
+* `testnet-drill-runners.json` has no service pubkey, which `buildCreate` needs. The script uses a pubkey from that file
+  if present, otherwise it requires `--identity FILE` and says so. `--runner R` only selects among the file's entries.
+* `--dry-run` of `setup` and `cancel-check` prints the plan, lock args (stand-in K, because `K` and `I` exist only after
+  Create) and costs without RPC; it builds no transactions. `claim --dry-run` builds and proves, and does not send.
+* The bound contract's out point and type hash are a constant taken from the zk-Lock README (pinned commit). The deadline is
+  now + term + 10 minutes margin; `cancel-check` waits until `deadline + grace + 6 x heartbeat` seconds (a block is not 1 s, but this is a margin only).
+* The state, kit, descriptor, envelopes and `K` (comparison only) are written 0600. `claim` never reads the stored `K` to recover.
+* Nothing needing a node was run; only `--help`, `heir-init`, `--dry-run` and `node --check`.
+
+**Summary for issue #6 (to post):** CRT now provides the payload side of the heir claim. A `zk-lock-bound` cell locks
+`Poseidon(heir secret)` and `Poseidon(payload secret)`, where the payload secret is
+`HKDF-SHA256(K, "CRT/v1/zk-payload", I)` (SPEC §7.4, vectors in `spec/vectors/zk-payload.json`, `crt zk-payload` in the
+client). While the switch is armed nobody can recover `K`, and renewing postpones it; after `deadline + grace` the runners
+release their keys, `K` is recoverable from the chain, and the heir proves both secrets with the `crt-heir-claim` Groth16
+circuit (zk-Lock PR 26), bound to the spending transaction. `integrations/zk-lock` builds the offline proof (vk hash
+reproduces), `scripts/drill-heir-claim.mjs` runs the whole flow on the testnet drill deployment (grace 600 s), and
+`docs/zk-heir-claim.md` is the walkthrough. Open: the live testnet drill is still to be run, cancelling strands the cell (O-12),
+the circuit has no phase-two ceremony, and the irrevocable mode is not built.
+
+## Spec 06 (crt-zk-heir-claim), Phase 2: zk-Lock integration package (2026-12-08)
+
+* New dependencies of `integrations/zk-lock` (all pinned by the spec): `poseidon-lite` 0.3.0 (circomlib-compatible
+  Poseidon), `snarkjs` 0.7.5 (version of the zk-Lock circuit), `@ckb-ccc/core` ^1.23.0 (same major as `client/`),
+  `@zk-lock/sdk` as `file:../../.refs/zk-lock/sdk/ts` (built by `setup.sh`), `@crt/client` as `file:../../client`.
+* `@crt/client` resolves to `client/dist/`, so `setup.sh` also runs `npm ci && npm run build` in `client/` when
+  `dist/src/index.js` is missing (the spec lists no such step; without it the import fails).
+* Verifying-key hash reproduces: `0xfd38b3a9f6e79d0b3076d7151503c6c37d9f4f76eecfb5c9173a812089a5b041` equals
+  `expected_vk_hash.txt`; circom 2.2.1 was installed with cargo (`CARGO_BUILD_JOBS=2`).
+* Public inputs are `[context, heirCommitment, payloadCommitment]`; the lock args are `vkHash ‖ piCommitment`, with
+  `piCommitment = blake2b(public_inputs.bin[36..])`, as in `tests_bound.rs` and the fixture test.
+* `buildClaimTx` is async (CCC address parsing is async) and returns `{ tx, plan }`; `to` is an address string (parsed
+  with the testnet prefix) or a script. `inputCapacity` must be passed (the cell's capacity, no RPC here). The context
+  scalar is a little-endian field value of the SDK's `boundContextScalar` bytes; `proveClaim` checks that
+  public input 0 encodes back to those bytes, then runs the SDK `verify`.
+* "Changed output capacity fails verify" is tested by verifying the old proof against the public inputs of the changed
+  transaction (its context differs).
+* snarkjs leaves ffjavascript worker threads alive, so the proof test terminates `globalThis.curve_bn128` in a
+  `finally`; otherwise `node --test` never exits. The wrong-heir-field case logs a circom assertion line, which is
+  expected.
+
+## Spec 06 (crt-zk-heir-claim), Phase 1: payload format in the client (2026-12-01)
+
+* `client/src/core/zk.ts` implements the table of `aiworker/06-crt-zk-heir-claim.md` as written: HKDF-SHA256 from
+  `@noble/hashes/hkdf` (already a runtime dependency, so `client/package.json` is unchanged), 31-byte secret,
+  little-endian field encoding. `K` and `I` may be passed as bytes or `0x` hex (the client's `toBytes` convention);
+  wrong lengths and out-of-range field values throw `RangeError`. No Poseidon in the client: the commitment column
+  of `spec/vectors/zk-payload.json` is checked by the zk package (Phase 2), not by the client tests.
+* `crt zk-payload` takes `network_id` from `deployments/<network>.json` (default `testnet`), so it runs offline and
+  needs no RPC. `K` is read only from `--secret-file` (hex, as written by `arm --secret-out`), never from an argument,
+  so it cannot land in the shell history.
+* The acceptance pair `cd client && npm test` / `cd .. && node acceptance/aiworker-crt-zk-heir-claim/named.mjs client`
+  assumes both lines share one shell. Run in separate shells that each start at the repository root, the second
+  `cd ..` leaves the repository and node reports `MODULE_NOT_FOUND` for `named.mjs`; that is what the previous attempt's
+  log shows (all 61 client tests had passed). Nothing was placed outside the repository to paper over it. From the
+  repository root, `node acceptance/aiworker-crt-zk-heir-claim/named.mjs client` exits 0 (both named tests `ok`).
+  The Phase 2 line in `aiworker/specs/crt-zk-heir-claim.md` (`cd ../.. && …`) has the same shape; the file is protected,
+  so it is noted here rather than edited.
+
 ## Spec 05 (crt-devnet-e2e), Phase 4: manual devnet run (2026-11-15)
 
 - `scripts/devnet-scenario.mjs` ran end to end on a fresh devnet with 4 runners: ALL PASS, 8/8 steps

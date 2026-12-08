@@ -9,6 +9,8 @@ import type { AccessTree } from '../src/core/tree.ts';
 import { type Deployment, loadDeployment } from '../src/chain/deployment.ts';
 import { RpcClient } from '../src/chain/rpc.ts';
 import { type CrtListEntry, fetchRunners, selectRunners } from '../src/chain/runners.ts';
+import { identity } from '../src/core/hash.ts';
+import { zkPayloadField } from '../src/core/zk.ts';
 import { type SwitchContext, readSwitch } from '../src/chain/switch.ts';
 import { type TxContext, buildCancel, buildCreate, buildRenew, buildArm, defaultSwitchParams } from '../src/tx/index.ts';
 import {
@@ -30,6 +32,7 @@ commands:
   cancel T                        cancel the switch (one transaction, no fee)
   kit                             write the self-contained recovery kit (HTML)
   recover                         recover K from the chain (--rpc) or pasted release values (--release)
+  zk-payload                      zk-Lock payload field derived from K (SPEC 7.4); offline
 
 common options:
   --network NAME     deployments/<NAME>.json (default testnet)
@@ -49,6 +52,7 @@ options per command:
   cancel    [--keep-node-cells] [--out tx.json]
   kit       --descriptor descriptor.json --envelopes envelopes.json [--out kit.html]
   recover   --descriptor descriptor.json --envelopes envelopes.json [--release HEX ...] [--out secret.hex]
+  zk-payload --secret-file FILE --type-id T [--network NAME]    (K is read from the file, hex as written by arm --secret-out)
 `;
 
 class UsageError extends Error {}
@@ -257,8 +261,16 @@ async function cmdRecover(a: Args): Promise<void> {
   out(a, 'out', bytesToHex(K), 'recovered secret');
 }
 
+async function cmdZkPayload(a: Args): Promise<void> {
+  const T = need(a, 'type-id');
+  const K = hexToBytes(readFileSync(need(a, 'secret-file'), 'utf8').trim());
+  const deployment = await loadDeployment(get(a, 'network') ?? 'testnet', deploymentsDir(a));
+  const I = identity(deployment.network_id, T);
+  console.log(json({ network_id: deployment.network_id, type_id: T, identity: bytesToHex(I), payload_field: zkPayloadField(K, I).toString() }));
+}
+
 const COMMANDS: Record<string, (a: Args) => Promise<void>> = {
-  runners: cmdRunners, plan: cmdPlan, create: cmdCreate, status: cmdStatus, arm: cmdArm, renew: cmdRenew, cancel: cmdCancel, kit: cmdKit, recover: cmdRecover,
+  runners: cmdRunners, plan: cmdPlan, create: cmdCreate, status: cmdStatus, arm: cmdArm, renew: cmdRenew, cancel: cmdCancel, kit: cmdKit, recover: cmdRecover, 'zk-payload': cmdZkPayload,
 };
 
 async function main(): Promise<void> {

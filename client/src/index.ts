@@ -8,6 +8,7 @@ export { blake2b256, identity, shareCommitment } from './core/hash.ts';
 export * from './core/payload.ts';
 export * from './core/shamir.ts';
 export * from './core/tree.ts';
+export * from './core/zk.ts';
 export * from './chain/deployment.ts';
 export * from './chain/rpc.ts';
 export * from './chain/runners.ts';

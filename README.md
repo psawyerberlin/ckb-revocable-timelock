@@ -57,6 +57,7 @@ what that changed, is in SPEC.md §1.2 and §16.
 | `site/` | the explainer website (deploy root of crt.chainsolution.net) | done |
 | `scripts/` | build, operator enable/disable (see [`docs/operators.md`](docs/operators.md)), devnet smoke (not yet run), end-to-end, testnet deployment | spec 02 done, 05 |
 | `deployments/` | per-network code hashes and the public CRT runner list | spec 05 |
+| `integrations/zk-lock/`, `scripts/drill-heir-claim.mjs` | zk-Lock heir claim (issue #6): payload secret from `K`, offline proof, testnet drill; see [`docs/zk-heir-claim.md`](docs/zk-heir-claim.md) | spec 06 |
 | `coordinator/` | optional directory / mirror / unsigned-tx service | v0.2 |
 | `docs/` | operators, developers, contracts, service, testing, history | partly |
 
